@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>전자투표</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f7f5;--surface:#fff;--border:#e8e6e0;--border2:#d0cec8;--text:#1a1a18;--muted:#888780;--hint:#b4b2a9;--r-sm:8px;--r-md:12px;--r-lg:16px;}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:80px;}
+
+/* SETUP */
+.setup{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:32px 20px;}
+.setup h2{font-size:22px;font-weight:700;margin-bottom:8px;text-align:center;}
+.setup p{font-size:14px;color:var(--muted);text-align:center;margin-bottom:28px;line-height:1.6;}
+.scard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:24px;width:100%;max-width:360px;}
+.scard label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:6px;}
+.scard input{width:100%;padding:11px 13px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:15px;font-family:inherit;background:var(--bg);color:var(--text);margin-bottom:12px;outline:none;}
+.scard input:focus{border-color:var(--text);}
+.notice{background:#faeeda;border:1px solid #f0c060;border-radius:var(--r-sm);padding:12px 14px;margin-bottom:16px;font-size:12px;color:#633806;line-height:1.6;}
+.notice code{background:rgba(0,0,0,.1);border-radius:3px;padding:1px 5px;font-family:monospace;}
+.btn-primary{width:100%;padding:13px;background:var(--text);color:#fff;border:none;border-radius:var(--r-sm);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;transition:opacity .15s;margin-bottom:8px;}
+.btn-primary:active{opacity:.8;}
+.btn-link{width:100%;padding:10px;background:transparent;color:var(--muted);border:none;font-size:13px;font-family:inherit;cursor:pointer;text-decoration:underline;}
+
+/* GUIDE */
+.guide-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;overflow-y:auto;padding:24px 16px;}
+.guide-box{background:var(--surface);border-radius:var(--r-lg);padding:24px;max-width:400px;margin:0 auto;}
+
+/* HEADER */
+.app-header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 18px 10px;position:sticky;top:0;z-index:100;}
+.app-header h1{font-size:13px;font-weight:700;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;}
+.app-header .sub{font-size:11px;color:var(--hint);margin-top:2px;}
+.app-header .sub b{color:var(--muted);font-weight:700;}
+
+/* BOTTOM NAV */
+.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr 1fr;padding:6px 0 max(6px,env(safe-area-inset-bottom));z-index:100;}
+.bnav-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;border:none;cursor:pointer;padding:6px 0;font-family:inherit;}
+.bnav-item .ni{font-size:20px;}
+.bnav-item .nl{font-size:10px;font-weight:500;color:var(--hint);}
+.bnav-item.on .nl{color:var(--text);font-weight:700;}
+
+/* PAGE */
+.page{display:none;padding:16px 16px 0;}
+.page.on{display:block;}
+
+/* HOST AREA */
+.host-tag{font-size:10px;font-weight:700;background:var(--text);color:#fff;border-radius:20px;padding:3px 10px;margin-bottom:12px;display:inline-block;letter-spacing:.05em;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.topbar h2{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.btn-add{display:flex;align-items:center;gap:5px;background:var(--text);color:#fff;border:none;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;}
+.btn-add:active{opacity:.8;}
+.reset-all-btn{width:100%;padding:9px;background:transparent;border:1px solid #f0c060;border-radius:var(--r-sm);font-size:12px;font-weight:700;font-family:inherit;color:#633806;cursor:pointer;margin-bottom:14px;}
+.reset-all-btn:hover{background:#FAEEDA;}
+
+/* ADD FORM */
+.add-form{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:16px;margin-bottom:14px;display:none;}
+.add-form.open{display:block;}
+.fl{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:6px;}
+.add-form textarea,.add-form input[type=text]{width:100%;padding:9px 11px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:14px;font-family:inherit;background:var(--bg);color:var(--text);resize:none;outline:none;margin-bottom:12px;}
+.add-form textarea:focus,.add-form input:focus{border-color:var(--text);}
+.opt-row{display:flex;align-items:center;gap:6px;margin-bottom:7px;}
+.opt-row input{flex:1;margin-bottom:0!important;}
+.opt-del{background:transparent;border:1px solid var(--border2);border-radius:6px;width:30px;height:30px;cursor:pointer;font-size:13px;color:var(--muted);flex-shrink:0;}
+.opt-del:hover{border-color:#e24b4a;color:#e24b4a;}
+.add-opt{width:100%;padding:9px;background:transparent;border:1px dashed var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:inherit;color:var(--muted);cursor:pointer;margin-bottom:14px;}
+.form-btns{display:flex;gap:8px;}
+.fok{flex:1;padding:10px;background:var(--text);color:#fff;border:none;border-radius:var(--r-sm);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;}
+.fcancel{padding:10px 16px;background:transparent;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:14px;font-family:inherit;color:var(--muted);cursor:pointer;}
+
+/* GUEST TOPBAR */
+.guest-bar{display:none;margin-bottom:14px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sm);}
+.guest-bar p{font-size:12px;color:var(--muted);}
+
+/* AGENDA CARD */
+.agenda-list{display:flex;flex-direction:column;gap:12px;}
+.acard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;animation:fadeUp .2s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.acard-head{padding:13px 15px 9px;display:flex;align-items:flex-start;gap:10px;}
+.acard-num{font-size:10px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:4px;padding:2px 7px;flex-shrink:0;margin-top:2px;}
+.acard-title{font-size:15px;font-weight:700;line-height:1.4;flex:1;}
+.acard-actions{display:flex;align-items:center;gap:5px;flex-shrink:0;}
+.edit-btn{font-size:11px;color:#185FA5;background:#E6F1FB;border:none;border-radius:20px;padding:4px 10px;cursor:pointer;font-family:inherit;font-weight:700;}
+.acard-del{background:transparent;border:none;font-size:15px;color:var(--hint);cursor:pointer;padding:3px 5px;}
+.acard-del:hover{color:#e24b4a;}
+
+/* INLINE EDIT */
+.inline-edit{background:var(--bg);border-top:1px solid var(--border);padding:13px 15px 14px;display:none;}
+.inline-edit.open{display:block;}
+.ie-input{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--text);resize:none;outline:none;margin-bottom:8px;}
+.ie-input:focus{border-color:var(--text);}
+.ie-opt-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.ie-opt-row input{flex:1;padding:7px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--text);outline:none;}
+.ie-add-opt{width:100%;padding:7px;background:transparent;border:1px dashed var(--border2);border-radius:var(--r-sm);font-size:12px;font-family:inherit;color:var(--muted);cursor:pointer;margin-bottom:10px;}
+.ie-btns{display:flex;gap:7px;}
+.ie-save{flex:1;padding:9px;background:var(--text);color:#fff;border:none;border-radius:var(--r-sm);font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;}
+.ie-cancel{padding:9px 14px;background:transparent;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:inherit;color:var(--muted);cursor:pointer;}
+
+/* OPTIONS */
+.opts-area{padding:0 15px 12px;display:flex;flex-direction:column;gap:7px;}
+.opt-btn{width:100%;padding:10px 13px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg);font-size:13px;font-weight:500;color:var(--text);font-family:inherit;cursor:pointer;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:transform .1s;}
+.opt-btn:active{transform:scale(.98);}
+.opt-btn.chosen{border-width:2px;font-weight:700;}
+.opt-left{display:flex;align-items:center;gap:8px;}
+.opt-pill{font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;flex-shrink:0;}
+.opt-right{display:flex;align-items:center;gap:5px;min-width:80px;justify-content:flex-end;}
+.mini-bar{width:42px;height:5px;border-radius:3px;overflow:hidden;}
+.mini-fill{height:100%;border-radius:3px;width:0%;transition:width .5s cubic-bezier(.4,0,.2,1);}
+.opt-pct{font-size:11px;font-weight:700;min-width:30px;text-align:right;}
+
+/* CARD FOOTER */
+.card-foot{padding:6px 15px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border);}
+.sync-note{font-size:11px;color:var(--hint);}
+.cancel-vote-btn{font-size:11px;color:#A32D2D;background:#FCEBEB;border:none;border-radius:20px;padding:4px 11px;cursor:pointer;font-family:inherit;font-weight:700;}
+.reset-btn{width:100%;padding:8px;background:transparent;border:1px solid #f0c060;border-radius:var(--r-sm);font-size:12px;font-weight:700;font-family:inherit;color:#633806;cursor:pointer;}
+.reset-btn:hover{background:#FAEEDA;}
+
+/* SUMMARY */
+.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px;}
+.stat-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px;text-align:center;}
+.stat-n{font-size:24px;font-weight:700;}
+.stat-l{font-size:11px;color:var(--muted);margin-top:2px;}
+.sc-list{display:flex;flex-direction:column;gap:10px;}
+.sc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:13px 15px;}
+.sc-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:8px;}
+.sc-title{font-size:13px;font-weight:700;flex:1;line-height:1.4;}
+.sc-badge{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px;flex-shrink:0;white-space:nowrap;}
+.sc-bars{display:flex;flex-direction:column;gap:5px;}
+.sc-row{display:flex;align-items:center;gap:7px;}
+.sc-lbl{font-size:11px;font-weight:700;min-width:30px;}
+.sc-track{flex:1;height:7px;background:var(--bg);border-radius:4px;overflow:hidden;}
+.sc-fill{height:100%;border-radius:4px;}
+.sc-pct{font-size:11px;color:var(--muted);min-width:30px;text-align:right;}
+.sc-cnt{font-size:10px;color:var(--hint);min-width:22px;text-align:right;}
+.refresh-btn{width:100%;padding:11px;background:transparent;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:inherit;color:var(--muted);cursor:pointer;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px;}
+
+/* QR */
+.qr-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:24px;text-align:center;margin-bottom:12px;}
+.qr-url{font-size:11px;color:var(--muted);word-break:break-all;margin-top:12px;line-height:1.5;}
+.copy-btn{width:100%;padding:13px;background:var(--text);color:#fff;border:none;border-radius:var(--r-sm);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;}
+.copy-btn.outline{background:transparent;color:var(--text);border:1px solid var(--border2);}
+.how-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:16px;}
+.how-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;}
+.how-step{display:flex;align-items:flex-start;gap:10px;margin-bottom:9px;font-size:13px;color:var(--muted);line-height:1.5;}
+.snum{width:20px;height:20px;border-radius:50%;background:var(--bg);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;}
+
+/* EMPTY / LOADING / TOAST */
+.empty{text-align:center;padding:48px 24px;color:var(--hint);}
+.empty-icon{font-size:36px;margin-bottom:10px;}
+.empty p{font-size:14px;line-height:1.6;}
+.loading{text-align:center;padding:40px 24px;color:var(--hint);font-size:14px;}
+.spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 10px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--text);color:#fff;font-size:13px;font-weight:700;padding:9px 18px;border-radius:20px;opacity:0;transition:all .22s;pointer-events:none;white-space:nowrap;z-index:999;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup" class="setup">
+  <h2>⚡ 전자투표</h2>
+  <p>Google Sheets와 연결해서<br>투표 결과를 한 곳에 모으세요.</p>
+  <div class="scard">
+    <div class="notice">
+      <b>Apps Script URL을 아직 입력하지 않았어요.</b><br>
+      배포된 웹 앱 URL을 아래에 입력하세요.<br>
+      형식: <code>https://script.google.com/macros/s/...</code>
+    </div>
+    <label>Apps Script 배포 URL</label>
+    <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/..."/>
+    <label>세션 이름 (투표 제목)</label>
+    <input type="text" id="sessionName" placeholder="예: 2025년 7월 팀 회의"/>
+    <button class="btn-primary" onclick="startSession()">🚀 방장으로 시작하기</button>
+    <button class="btn-link" onclick="showGuide()">📋 Apps Script 설정 가이드 보기</button>
+  </div>
+</div>
+
+<!-- GUIDE -->
+<div id="guide" class="guide-overlay">
+  <div class="guide-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <b style="font-size:16px;">Apps Script 설정 가이드</b>
+      <button onclick="hideGuide()" style="background:transparent;border:none;font-size:20px;cursor:pointer;color:var(--muted);">✕</button>
+    </div>
+    <div style="font-size:13px;color:var(--muted);line-height:1.8;">
+      <b style="color:var(--text);">1.</b> <a href="https://sheets.new" target="_blank" style="color:#185FA5;">sheets.new</a> 에서 새 시트 만들기<br>
+      <b style="color:var(--text);">2.</b> 상단 메뉴 → 확장 프로그램 → Apps Script<br>
+      <b style="color:var(--text);">3.</b> 기존 코드 삭제 후 <b>vote-script.gs</b> 내용 붙여넣기 → 저장<br>
+      <b style="color:var(--text);">4.</b> 배포 → 새 배포 → 유형: 웹 앱<br>
+      <b style="color:var(--text);">5.</b> 액세스 권한: <b>모든 사용자</b> → 배포<br>
+      <b style="color:var(--text);">6.</b> 생성된 웹 앱 URL 복사 → 여기 붙여넣기
+    </div>
+    <button class="btn-primary" style="margin-top:16px;" onclick="hideGuide()">확인</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" style="display:none;">
+  <div class="app-header">
+    <h1>⚡ 전자투표</h1>
+    <div class="sub" id="headerSub"></div>
+  </div>
+  <div class="bnav">
+    <button class="bnav-item on" onclick="goTab('vote')" id="nt-vote"><span class="ni">🗳️</span><span class="nl">투표</span></button>
+    <button class="bnav-item" onclick="goTab('summary')" id="nt-summary"><span class="ni">📊</span><span class="nl">결과</span></button>
+    <button class="bnav-item" onclick="goTab('qr')" id="nt-qr"><span class="ni">📲</span><span class="nl">QR 공유</span></button>
+  </div>
+
+  <!-- VOTE PAGE -->
+  <div class="page on" id="pg-vote">
+
+    <!-- 방장 전용 영역 -->
+    <div id="hostArea" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <span class="host-tag">👑 방장</span>
+        <button class="btn-add" onclick="openForm()">+ 안건 추가</button>
+      </div>
+      <button class="reset-all-btn" onclick="resetAllVotes()">⚠️ 모든 안건 투표 전체 초기화</button>
+      <div class="add-form" id="addForm">
+        <span class="fl">안건 제목</span>
+        <textarea id="newQ" rows="2" placeholder="안건 내용을 입력하세요..."></textarea>
+        <span class="fl">선택지</span>
+        <div id="optsBuilder"></div>
+        <button class="add-opt" onclick="addOptRow()">+ 선택지 추가</button>
+        <div class="form-btns">
+          <button class="fcancel" onclick="closeForm()">취소</button>
+          <button class="fok" onclick="submitAgenda()">등록</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 참여자 안내 -->
+    <div id="guestBar" class="guest-bar">
+      <p>👤 참여자 모드 — 투표만 가능해요</p>
+    </div>
+
+    <div class="loading" id="voteLoading"><div class="spinner"></div>불러오는 중...</div>
+    <div class="agenda-list" id="agendaList" style="display:none;"></div>
+  </div>
+
+  <!-- SUMMARY PAGE -->
+  <div class="page" id="pg-summary">
+    <button class="refresh-btn" onclick="loadAgendas(true)">🔄 결과 새로고침</button>
+    <div style="margin-bottom:14px;">
+      <h3 style="font-size:16px;font-weight:700;margin-bottom:4px;">투표 결과 요약</h3>
+      <p style="font-size:12px;color:var(--muted);" id="sum-sub"></p>
+    </div>
+    <div class="stat-grid" id="sumStats"></div>
+    <div class="sc-list" id="sumCards"></div>
+  </div>
+
+  <!-- QR PAGE -->
+  <div class="page" id="pg-qr">
+    <div class="qr-box">
+      <canvas id="qr-canvas" width="200" height="200"></canvas>
+      <p class="qr-url" id="qrUrlText"></p>
+    </div>
+    <button class="copy-btn" onclick="copyLink('participant')">🔗 <span id="copyLabel">참여자 링크 복사</span></button>
+    <button class="copy-btn outline" onclick="copyLink('host')" style="margin-bottom:12px;">👑 <span id="copyHostLabel">방장 링크 복사</span></button>
+    <div class="notice" style="font-size:12px;margin-bottom:12px;">
+      <b>참여자 링크</b> — 투표만 가능<br>
+      <b>방장 링크</b> — 안건 추가·수정·삭제·초기화 가능. 본인만 보관하세요.
+    </div>
+    <div class="how-box">
+      <p class="how-title">참여 방법</p>
+      <div class="how-step"><span class="snum">1</span><span>참여자 링크를 카카오톡으로 공유하세요.</span></div>
+      <div class="how-step"><span class="snum">2</span><span>링크를 열면 바로 투표 화면 진입 (별도 설정 불필요)</span></div>
+      <div class="how-step"><span class="snum">3</span><span>투표하면 Google Sheets에 자동 기록돼요.</span></div>
+      <div class="how-step"><span class="snum">4</span><span>결과 탭에서 새로고침하면 집계를 볼 수 있어요.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS=[
+  {bg:'#E6F1FB',bd:'#185FA5',tx:'#0C447C',fill:'#378ADD',pb:'#B5D4F4',pt:'#042C53'},
+  {bg:'#EAF3DE',bd:'#3B6D11',tx:'#27500A',fill:'#639922',pb:'#C0DD97',pt:'#173404'},
+  {bg:'#FAEEDA',bd:'#854F0B',tx:'#633806',fill:'#BA7517',pb:'#FAC775',pt:'#412402'},
+  {bg:'#EEEDFE',bd:'#534AB7',tx:'#3C3489',fill:'#7F77DD',pb:'#CECBF6',pt:'#26215C'},
+  {bg:'#FAECE7',bd:'#993C1D',tx:'#712B13',fill:'#D85A30',pb:'#F5C4B3',pt:'#4A1B0C'},
+  {bg:'#FCEBEB',bd:'#A32D2D',tx:'#791F1F',fill:'#E24B4A',pb:'#F7C1C1',pt:'#501313'},
+];
+
+let SCRIPT_URL='', SESSION='', isHost=false, agendas=[], userVotes={}, tmpOpts=[], qrDone=false;
+
+// 링크로 들어온 경우 (url + session 파라미터) → setup 없이 바로 진입
+const params=new URLSearchParams(location.search);
+if(params.get('url')&&params.get('session')){
+  SCRIPT_URL=decodeURIComponent(params.get('url'));
+  SESSION=decodeURIComponent(params.get('session'));
+  isHost=params.get('host')==='true';
+  document.addEventListener('DOMContentLoaded',()=>enterApp());
+}
+
+function showGuide(){document.getElementById('guide').style.display='block';}
+function hideGuide(){document.getElementById('guide').style.display='none';}
+
+function startSession(){
+  const url=document.getElementById('scriptUrl').value.trim();
+  const name=document.getElementById('sessionName').value.trim();
+  if(!url||!url.startsWith('https://script.google.com')){showToast('올바른 Apps Script URL을 입력하세요');return;}
+  if(!name){showToast('세션 이름을 입력하세요');return;}
+  SCRIPT_URL=url;
+  SESSION=name;
+  isHost=true; // setup 화면에서 직접 시작 = 항상 방장
+  enterApp();
+}
+
+function enterApp(){
+  document.getElementById('setup').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  document.getElementById('headerSub').innerHTML='세션: <b>'+SESSION+'</b>';
+  if(isHost){
+    document.getElementById('hostArea').style.display='block';
+  } else {
+    document.getElementById('guestBar').style.display='block';
+  }
+  loadAgendas();
+}
+
+async function api(action,data={}){
+  const body={action,session:SESSION,...data};
+  const res=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify(body),redirect:'follow',headers:{'Content-Type':'text/plain'}});
+  return res.json();
+}
+
+async function loadAgendas(showMsg=false){
+  if(showMsg) showToast('결과를 불러오는 중...');
+  document.getElementById('voteLoading').style.display='block';
+  document.getElementById('agendaList').style.display='none';
+  try{const r=await api('getAgendas'); agendas=r.agendas||[];}
+  catch(e){agendas=[];}
+  document.getElementById('voteLoading').style.display='none';
+  document.getElementById('agendaList').style.display='flex';
+  renderVoteList();
+  if(document.getElementById('pg-summary').classList.contains('on')) renderSummary();
+}
+
+function goTab(name){
+  ['vote','summary','qr'].forEach(n=>{
+    document.getElementById('pg-'+n).classList.toggle('on',n===name);
+    document.getElementById('nt-'+n).classList.toggle('on',n===name);
+  });
+  if(name==='summary') renderSummary();
+  if(name==='qr') renderQR();
+}
+
+// ─── FORM ───────────────────────────────────────
+function openForm(){
+  tmpOpts=['A안: ','B안: ','C안: ','반대'];
+  renderOptRows();
+  document.getElementById('addForm').classList.add('open');
+  document.getElementById('newQ').focus();
+}
+function closeForm(){
+  document.getElementById('addForm').classList.remove('open');
+  document.getElementById('newQ').value='';
+}
+function addOptRow(){
+  const L=['A','B','C','D','E','F','G'];
+  tmpOpts.push((L[tmpOpts.length]||'')+'안: ');
+  renderOptRows();
+}
+function removeOpt(i){
+  if(tmpOpts.length<=2)return;
+  tmpOpts.splice(i,1);
+  renderOptRows();
+}
+function renderOptRows(){
+  document.getElementById('optsBuilder').innerHTML=tmpOpts.map((o,i)=>`
+    <div class="opt-row">
+      <input type="text" value="${o}" oninput="tmpOpts[${i}]=this.value" placeholder="선택지 ${i+1}"/>
+      <button class="opt-del" onclick="removeOpt(${i})">✕</button>
+    </div>`).join('');
+}
+async function submitAgenda(){
+  const q=document.getElementById('newQ').value.trim();
+  if(!q){showToast('안건 제목을 입력하세요');return;}
+  const opts=Array.from(document.querySelectorAll('#optsBuilder input')).map(el=>el.value.trim()).filter(Boolean);
+  if(opts.length<2){showToast('선택지를 2개 이상 입력하세요');return;}
+  showToast('등록 중...');
+  try{
+    await api('addAgenda',{text:q,options:opts});
+    closeForm();
+    await loadAgendas();
+    showToast('안건이 등록되었어요 ✓');
+  }catch(e){showToast('등록 실패. 다시 시도해주세요.');}
+}
+async function deleteAgenda(idx){
+  if(!confirm('이 안건을 삭제할까요?'))return;
+  showToast('삭제 중...');
+  try{await api('deleteAgenda',{index:idx}); await loadAgendas(); showToast('삭제되었어요');}
+  catch(e){showToast('삭제 실패');}
+}
+
+// ─── INLINE EDIT ─────────────────────────────────
+function toggleEdit(idx){
+  const el=document.getElementById('ie-'+idx);
+  if(!el) return;
+  el.classList.toggle('open');
+}
+function ieRemoveOpt(agendaIdx,optIdx){
+  const rows=document.querySelectorAll('#ie-opts-'+agendaIdx+' .ie-opt-row');
+  if(rows.length<=2){showToast('최소 2개의 선택지가 필요해요');return;}
+  rows[optIdx].remove();
+}
+function ieAddOpt(agendaIdx){
+  const c=document.getElementById('ie-opts-'+agendaIdx);
+  const cnt=c.querySelectorAll('.ie-opt-row').length;
+  const div=document.createElement('div');
+  div.className='ie-opt-row';
+  div.innerHTML=`<input type="text" placeholder="선택지 ${cnt+1}"/><button class="opt-del" onclick="this.closest('.ie-opt-row').remove()">✕</button>`;
+  c.appendChild(div);
+}
+async function saveEdit(idx){
+  const title=document.getElementById('ie-title-'+idx).value.trim();
+  if(!title){showToast('안건 제목을 입력하세요');return;}
+  const opts=Array.from(document.querySelectorAll('#ie-opts-'+idx+' input')).map(el=>el.value.trim()).filter(Boolean);
+  if(opts.length<2){showToast('선택지를 2개 이상 입력하세요');return;}
+  showToast('저장 중...');
+  try{
+    await api('editAgenda',{agendaIndex:idx,text:title,options:opts});
+    await loadAgendas();
+    showToast('수정되었어요 ✓');
+  }catch(e){showToast('저장 실패.');}
+}
+
+// ─── VOTE ────────────────────────────────────────
+async function castVote(agendaIdx,optIdx){
+  const prev=userVotes[agendaIdx];
+  if(prev===optIdx) return;
+  userVotes[agendaIdx]=optIdx;
+  if(prev!==undefined) agendas[agendaIdx].votes[prev]=Math.max(0,(agendas[agendaIdx].votes[prev]||0)-1);
+  agendas[agendaIdx].votes[optIdx]=(agendas[agendaIdx].votes[optIdx]||0)+1;
+  renderVoteList();
+  try{await api('castVote',{agendaIndex:agendaIdx,optionIndex:optIdx,prevOption:prev});}
+  catch(e){showToast('저장 실패. 네트워크를 확인하세요.');}
+}
+async function cancelVote(agendaIdx){
+  const prev=userVotes[agendaIdx];
+  if(prev===undefined) return;
+  delete userVotes[agendaIdx];
+  agendas[agendaIdx].votes[prev]=Math.max(0,(agendas[agendaIdx].votes[prev]||0)-1);
+  renderVoteList();
+  try{await api('cancelVote',{agendaIndex:agendaIdx,optionIndex:prev}); showToast('투표가 취소되었어요');}
+  catch(e){showToast('취소 저장 실패.');}
+}
+async function resetAgendaVotes(idx){
+  if(!confirm('이 안건의 모든 투표를 초기화할까요?'))return;
+  agendas[idx].votes=agendas[idx].options.map(()=>0);
+  delete userVotes[idx];
+  renderVoteList();
+  try{await api('resetAgenda',{agendaIndex:idx}); showToast('초기화되었어요');}
+  catch(e){showToast('초기화 실패.');}
+}
+async function resetAllVotes(){
+  if(!confirm('모든 안건의 투표를 전부 초기화할까요?\n이 작업은 되돌릴 수 없어요.'))return;
+  agendas.forEach((a,i)=>{a.votes=a.options.map(()=>0); delete userVotes[i];});
+  renderVoteList();
+  try{await api('resetAll'); showToast('전체 초기화되었어요');}
+  catch(e){showToast('초기화 실패.');}
+}
+
+// ─── RENDER ──────────────────────────────────────
+function renderVoteList(){
+  const el=document.getElementById('agendaList');
+  if(!agendas.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><p>${isHost?'+ 안건 추가 버튼을 눌러 시작하세요.':'방장이 안건을 등록하면 나타납니다.'}</p></div>`;
+    return;
+  }
+  el.innerHTML=agendas.map((a,i)=>cardHTML(a,i)).join('');
+}
+
+function cardHTML(a,idx){
+  const votes=a.votes||[];
+  const total=votes.reduce((s,v)=>s+(v||0),0);
+  const uv=userVotes[idx];
+  const voted=uv!==undefined;
+
+  const optsHTML=(a.options||[]).map((o,i)=>{
+    const c=COLORS[i%COLORS.length];
+    const v=votes[i]||0;
+    const pct=total?Math.round(v/total*100):0;
+    const chosen=uv===i;
+    const lbl=i===a.options.length-1&&o.startsWith('반대')?'반대':String.fromCharCode(65+i)+'안';
+    return `<button class="opt-btn${chosen?' chosen':''}" onclick="castVote(${idx},${i})"
+      style="${chosen?`background:${c.bg};border-color:${c.bd};color:${c.tx};border-width:2px;`:''}">
+      <span class="opt-left">
+        <span class="opt-pill" style="background:${c.pb};color:${c.pt};">${lbl}</span>
+        <span>${o}</span>
+      </span>
+      ${voted?`<span class="opt-right">
+        <span class="mini-bar" style="background:${c.pb}"><span class="mini-fill" style="background:${c.fill};width:${pct}%"></span></span>
+        <span class="opt-pct" style="color:${c.tx}">${pct}%</span>
+      </span>`:''}
+    </button>`;
+  }).join('');
+
+  // 수정 폼 선택지
+  const ieOptsHTML=(a.options||[]).map((o,oi)=>`
+    <div class="ie-opt-row">
+      <input type="text" value="${o.replace(/"/g,'&quot;')}" placeholder="선택지 ${oi+1}"/>
+      <button class="opt-del" onclick="this.closest('.ie-opt-row').remove()">✕</button>
+    </div>`).join('');
+
+  return `<div class="acard">
+    <div class="acard-head">
+      <span class="acard-num">안건 ${idx+1}</span>
+      <span class="acard-title">${a.text}</span>
+      ${isHost?`<span class="acard-actions">
+        <button class="edit-btn" onclick="toggleEdit(${idx})">✏️ 수정</button>
+        <button class="acard-del" onclick="deleteAgenda(${idx})">✕</button>
+      </span>`:''}
+    </div>
+    ${isHost?`<div class="inline-edit" id="ie-${idx}">
+      <div class="fl">안건 제목</div>
+      <textarea class="ie-input" id="ie-title-${idx}" rows="2">${a.text}</textarea>
+      <div class="fl">선택지</div>
+      <div id="ie-opts-${idx}">${ieOptsHTML}</div>
+      <button class="ie-add-opt" onclick="ieAddOpt(${idx})">+ 선택지 추가</button>
+      <div class="ie-btns">
+        <button class="ie-cancel" onclick="toggleEdit(${idx})">취소</button>
+        <button class="ie-save" onclick="saveEdit(${idx})">저장</button>
+      </div>
+    </div>`:''}
+    <div class="opts-area">${optsHTML}</div>
+    <div class="card-foot">
+      <span class="sync-note">${voted ? '✓ 구글시트에 기록됨' : ''}</span>
+      <span style="display:flex;align-items:center;gap:6px;">
+        ${voted ? `<button class="cancel-vote-btn" onclick="cancelVote(${idx})">투표 취소</button>` : ''}
+        ${isHost ? `<button class="reset-btn" onclick="resetAgendaVotes(${idx})">🔄 초기화</button>` : ''}
+      </span>
+    </div>
+  </div>`;
+}
+
+// ─── SUMMARY ─────────────────────────────────────
+function renderSummary(){
+  const total=agendas.reduce((s,a)=>s+(a.votes||[]).reduce((x,v)=>x+(v||0),0),0);
+  const part=Object.keys(userVotes).length;
+  document.getElementById('sum-sub').textContent=`${agendas.length}개 안건 · 내가 참여 ${part}개 · 총 ${total}표`;
+  document.getElementById('sumStats').innerHTML=`
+    <div class="stat-box"><div class="stat-n">${agendas.length}</div><div class="stat-l">전체 안건</div></div>
+    <div class="stat-box"><div class="stat-n">${total}</div><div class="stat-l">총 투표 수</div></div>`;
+  if(!agendas.length){
+    document.getElementById('sumCards').innerHTML='<div class="empty"><div class="empty-icon">📊</div><p>아직 안건이 없어요.</p></div>';
+    return;
+  }
+  document.getElementById('sumCards').innerHTML=agendas.map((a,i)=>{
+    const votes=a.votes||[];
+    const total=votes.reduce((s,v)=>s+(v||0),0);
+    let winIdx=-1,winV=0;
+    votes.forEach((v,j)=>{if((v||0)>winV){winV=v||0;winIdx=j;}});
+    const ties=votes.filter((v)=>(v||0)===winV&&winV>0).length>1;
+    let badge='미투표',bBg='#f1efe8',bCol='#888780';
+    if(total&&!ties&&winIdx>=0){
+      const wc=COLORS[winIdx%COLORS.length];
+      const isOppose=winIdx===a.options.length-1&&a.options[winIdx].startsWith('반대');
+      badge=isOppose?'반대 우세':String.fromCharCode(65+winIdx)+'안 우세';
+      bBg=wc.pb; bCol=wc.pt;
+    } else if(ties){badge='동률';}
+    const bars=(a.options||[]).map((o,oi)=>{
+      const c=COLORS[oi%COLORS.length];
+      const pct=total?Math.round((votes[oi]||0)/total*100):0;
+      const lbl=oi===a.options.length-1&&o.startsWith('반대')?'반대':String.fromCharCode(65+oi)+'안';
+      return `<div class="sc-row">
+        <span class="sc-lbl" style="color:${c.tx}">${lbl}</span>
+        <div class="sc-track"><div class="sc-fill" style="width:${pct}%;background:${c.fill};"></div></div>
+        <span class="sc-pct">${total?pct+'%':'-'}</span>
+        <span class="sc-cnt">${votes[oi]||0}표</span>
+      </div>`;
+    }).join('');
+    return `<div class="sc">
+      <div class="sc-top">
+        <span class="sc-title"><span style="font-size:10px;background:#f1efe8;color:#888780;border-radius:4px;padding:2px 6px;margin-right:6px;">안건 ${i+1}</span>${a.text}</span>
+        <span class="sc-badge" style="background:${bBg};color:${bCol};">${badge}</span>
+      </div>
+      <div class="sc-bars">${bars}</div>
+      <p style="font-size:10px;color:var(--hint);text-align:right;margin-top:6px;">총 ${total}표</p>
+    </div>`;
+  }).join('');
+}
+
+// ─── QR ──────────────────────────────────────────
+function buildShareUrl(){
+  const base=location.href.split('?')[0];
+  return base+'?url='+encodeURIComponent(SCRIPT_URL)+'&session='+encodeURIComponent(SESSION);
+}
+function buildHostUrl(){
+  return buildShareUrl()+'&host=true';
+}
+function renderQR(){
+  const url=buildShareUrl();
+  document.getElementById('qrUrlText').textContent=url;
+  if(qrDone) return;
+  const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+  s.onload=()=>{
+    try{new QRCode(document.getElementById('qr-canvas'),{text:url,width:200,height:200,colorDark:'#1a1a18',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});qrDone=true;}
+    catch(e){}
+  };
+  document.head.appendChild(s);
+}
+function copyLink(type){
+  const url=type==='host'?buildHostUrl():buildShareUrl();
+  const labelId=type==='host'?'copyHostLabel':'copyLabel';
+  const labelText=type==='host'?'방장 링크 복사':'참여자 링크 복사';
+  const t=document.createElement('textarea');
+  t.value=url;t.style.cssText='position:fixed;opacity:0';
+  document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);
+  try{navigator.clipboard.writeText(url);}catch(e){}
+  document.getElementById(labelId).textContent='복사 완료!';
+  setTimeout(()=>document.getElementById(labelId).textContent=labelText,2500);
+  showToast(type==='host'?'방장 링크 복사됨':'참여자 링크 복사됨');
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2400);
+}
+</script>
+</body>
+</html>
